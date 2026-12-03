@@ -1,0 +1,124 @@
+# Codemagic CI/CD — build, sign and ship LOCKED from Windows (no Mac needed).
+#
+# One-time setup (all in a browser):
+#  1. App Store Connect → Users and Access → Integrations → App Store Connect API
+#     → create a key with "App Manager" access. Download the .p8 file.
+#  2. Codemagic → Team settings → Integrations → Developer Portal → add the key
+#     and name it exactly:  LOCKED ASC Key
+#  3. developer.apple.com → Identifiers: create the 5 App IDs below with
+#     Family Controls + App Groups (+ Sign in with Apple, Network Extensions on the app).
+#  4. For development builds, register your iPhone under Devices.
+#  5. Codemagic → locked-ios → Environment variables: add CERTIFICATE_PRIVATE_KEY
+#     (an RSA private key, PEM) to a group named  signing  and mark it Secure.
+#     Codemagic uses it to create/reuse your signing certificates.
+#
+# Bundle IDs (must match Config/Locked.xcconfig):
+#   com.ewddigital.locked
+#   com.ewddigital.locked.monitor
+#   com.ewddigital.locked.shield-config
+#   com.ewddigital.locked.shield-action
+#   com.ewddigital.locked.report
+
+definitions:
+  ids: &bundle_ids
+    APP_STORE_APP_ID: "6835248494"
+    BUNDLE_IDS: "com.ewddigital.locked com.ewddigital.locked.monitor com.ewddigital.locked.shield-config com.ewddigital.locked.shield-action com.ewddigital.locked.report"
+  scripts:
+    - &install_xcodegen
+      name: Install XcodeGen
+      script: brew install xcodegen
+    - &generate_project
+      name: Generate Xcode project
+      script: xcodegen generate
+    - &init_keychain
+      name: Set up keychain
+      script: keychain initialize
+    - &add_certs
+      name: Add certificates to keychain
+      script: keychain add-certificates
+    - &use_profiles
+      name: Apply signing profiles
+      script: xcode-project use-profiles
+    - &build_number
+      name: Pick next build number (minutes since 2025, always increasing)
+      script: |
+        NEXT=$(date -u +%y%m%d%H%M)
+        echo "Using build number $NEXT"
+        echo "NEXT_BUILD_NUMBER=$NEXT" >> $CM_ENV
+    - &build_ipa
+      name: Build signed .ipa
+      script: |
+        xcode-project build-ipa \
+          --project LOCKED.xcodeproj \
+          --scheme LOCKED \
+          --archive-xcargs "CURRENT_PROJECT_VERSION=${NEXT_BUILD_NUMBER:-$BUILD_NUMBER}"
+
+workflows:
+  # Installable build for your own registered iPhone.
+  locked-development:
+    name: LOCKED · development build
+    instance_type: mac_mini_m2
+    max_build_duration: 60
+    integrations:
+      app_store_connect: LOCKED ASC Key
+    environment:
+      xcode: latest
+      groups:
+        - signing
+      vars:
+        <<: *bundle_ids
+    scripts:
+      - *install_xcodegen
+      - *generate_project
+      - *init_keychain
+      - name: Fetch or create development signing files (app + 4 extensions)
+        script: |
+          for id in $BUNDLE_IDS; do
+            app-store-connect fetch-signing-files "$id" \
+              --type IOS_APP_DEVELOPMENT \
+              --certificate-key=@env:CERTIFICATE_PRIVATE_KEY \
+              --create
+          done
+      - *add_certs
+      - *use_profiles
+      - *build_ipa
+    artifacts:
+      - build/ios/ipa/*.ipa
+      - /tmp/xcodebuild_logs/*.log
+
+  # TestFlight / App Store build.
+  locked-testflight:
+    name: LOCKED · TestFlight
+    instance_type: mac_mini_m2
+    max_build_duration: 60
+    integrations:
+      app_store_connect: LOCKED ASC Key
+    environment:
+      xcode: latest
+      groups:
+        - signing
+      vars:
+        <<: *bundle_ids
+    scripts:
+      - *install_xcodegen
+      - *generate_project
+      - *init_keychain
+      - name: Fetch or create App Store signing files (app + 4 extensions)
+        script: |
+          for id in $BUNDLE_IDS; do
+            app-store-connect fetch-signing-files "$id" \
+              --type IOS_APP_STORE \
+              --certificate-key=@env:CERTIFICATE_PRIVATE_KEY \
+              --create
+          done
+      - *add_certs
+      - *use_profiles
+      - *build_number
+      - *build_ipa
+    artifacts:
+      - build/ios/ipa/*.ipa
+      - /tmp/xcodebuild_logs/*.log
+    publishing:
+      app_store_connect:
+        auth: integration
+        submit_to_testflight: false

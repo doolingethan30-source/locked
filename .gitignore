@@ -1,0 +1,7 @@
+LOCKED.xcodeproj/
+*.xcworkspace/xcuserdata/
+DerivedData/
+build/
+.DS_Store
+supabase/.env
+supabase/.temp/

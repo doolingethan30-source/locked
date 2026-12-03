@@ -1,0 +1,9 @@
+// LOCKED build configuration — edit these values before building.
+// Note: "//" starts a comment in xcconfig, hence the $() trick in URLs.
+
+LOCKED_TEAM_ID = 46A82QNPBL
+LOCKED_BUNDLE_ID = com.ewddigital.locked
+LOCKED_APP_GROUP = group.com.ewddigital.locked
+
+SUPABASE_URL = https:/$()/tlkrbvbzvspnzgjagahm.supabase.co
+SUPABASE_ANON_KEY = eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InRsa3JidmJ6dnNwbnpnamFnYWhtIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTQ4MzQwNDksImV4cCI6MjExMDQxMDA0OX0.IDKVm5BMLqI6GxZhz-cYnrrvnEiiLvLZo1rG-fZnZtQ

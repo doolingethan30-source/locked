@@ -1,0 +1,33 @@
+project_id = "locked"
+
+[auth]
+site_url = "locked://auth-callback"
+additional_redirect_urls = ["locked://auth-callback"]
+jwt_expiry = 3600
+enable_refresh_token_rotation = true
+
+[auth.email]
+enable_signup = true
+enable_confirmations = true
+
+[auth.external.apple]
+enabled = true
+client_id = "env(APPLE_BUNDLE_ID)"
+secret = ""
+
+# Screen Time extensions authenticate with revocable device keys instead of JWTs.
+[functions.issue-unlock-code]
+verify_jwt = false
+
+[functions.verify-unlock-code]
+verify_jwt = false
+
+[functions.report-tamper]
+verify_jwt = false
+
+# Public endpoints
+[functions.partner-respond]
+verify_jwt = false
+
+[functions.app-store-notifications]
+verify_jwt = false
